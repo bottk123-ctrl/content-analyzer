@@ -25,6 +25,12 @@ from src.youtube import YouTubeAPIError, fetch_channel_videos, videos_to_datafra
 # Подпись футера: используется в нескольких ветках рендера.
 FOOTER_TEXT = "Content Analytics Dashboard · данные YouTube или CSV"
 
+
+def format_count(value: int) -> str:
+    """Число с пробелом как разделителем тысяч: 12345 -> «12 345»."""
+    return f"{value:,}".replace(",", " ")
+
+
 # --- Настройка страницы: широкий layout и заголовок вкладки ---
 st.set_page_config(
     page_title="Content Analytics Dashboard",
@@ -188,14 +194,14 @@ col1, col2, col3 = st.columns(3)
 with col1:
     ui.kpi_card(
         "🎬",
-        f"{kpis['n_videos']:,}".replace(",", " "),
+        format_count(kpis["n_videos"]),
         "Всего видео",
         trends["videos"],
     )
 with col2:
     ui.kpi_card(
         "👁️",
-        f"{kpis['total_views']:,}".replace(",", " "),
+        format_count(kpis["total_views"]),
         "Суммарные просмотры",
         trends["views"],
     )

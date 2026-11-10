@@ -7,6 +7,8 @@ Streamlit задаёт тему только при старте через conf
 
 from __future__ import annotations
 
+from html import escape
+
 import streamlit as st
 
 LIGHT = {
@@ -411,10 +413,12 @@ def inject_css(theme: str) -> None:
 
 def hero(title: str, subtitle: str, badge: str | None = None) -> None:
     """Градиентная шапка страницы."""
-    badge_html = f'<div class="ca-hero-badge">{badge}</div>' if badge else ""
+    badge_html = (
+        f'<div class="ca-hero-badge">{escape(badge)}</div>' if badge else ""
+    )
     st.markdown(
-        f'<div class="ca-hero"><h1>{title}</h1>'
-        f"<p>{subtitle}</p>{badge_html}</div>",
+        f'<div class="ca-hero"><h1>{escape(title)}</h1>'
+        f"<p>{escape(subtitle)}</p>{badge_html}</div>",
         unsafe_allow_html=True,
     )
 
@@ -441,26 +445,32 @@ def kpi_card(
     st.markdown(
         f'<div class="ca-kpi"><div class="ca-kpi-top">'
         f'<div class="ca-kpi-icon">{icon}</div>{delta_html}</div>'
-        f'<div class="ca-kpi-value">{value}</div>'
-        f'<div class="ca-kpi-label">{label}</div></div>',
+        f'<div class="ca-kpi-value">{escape(value)}</div>'
+        f'<div class="ca-kpi-label">{escape(label)}</div></div>',
         unsafe_allow_html=True,
     )
 
 
 def section_title(text: str) -> None:
     """Заголовок секции внутри карточки."""
-    st.markdown(f'<div class="ca-section-title">{text}</div>', unsafe_allow_html=True)
+    st.markdown(
+        f'<div class="ca-section-title">{escape(text)}</div>',
+        unsafe_allow_html=True,
+    )
 
 
 def empty_state(icon: str, title: str, hint: str) -> None:
     """Стилизованный блок пустого состояния."""
     st.markdown(
         f'<div class="ca-empty"><div class="ca-empty-icon">{icon}</div>'
-        f"<h3>{title}</h3><p>{hint}</p></div>",
+        f"<h3>{escape(title)}</h3><p>{escape(hint)}</p></div>",
         unsafe_allow_html=True,
     )
 
 
 def footer(text: str) -> None:
     """Аккуратный футер."""
-    st.markdown(f'<div class="ca-footer">{text}</div>', unsafe_allow_html=True)
+    st.markdown(
+        f'<div class="ca-footer">{escape(text)}</div>',
+        unsafe_allow_html=True,
+    )
