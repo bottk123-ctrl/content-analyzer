@@ -32,8 +32,8 @@ OUT_LIGHT = ROOT / "assets" / "screenshot.png"
 OUT_DARK = ROOT / "assets" / "screenshot-dark.png"
 
 # Настройки съёмки.
-VIEWPORT = {"width": 1500, "height": 950}
-SCALE = 2
+VIEWPORT = {"width": 1440, "height": 1000}
+SCALE = 1
 SETTLE_MS = 1500
 
 

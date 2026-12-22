@@ -1,14 +1,17 @@
 [theme]
 base = "light"
-primaryColor = "#4F8BF9"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F4F7FB"
-textColor = "#1B1F24"
-font = "Inter, sans-serif"
-headingFont = "Inter, sans-serif"
-baseRadius = "large"
-buttonRadius = "large"
-borderColor = "#E4E9F0"
+primaryColor = "#1E3FFF"
+backgroundColor = "#F2F3EE"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#101B2D"
+linkColor = "#1E3FFF"
+borderColor = "#D5DAE2"
+baseRadius = "0.75rem"
+buttonRadius = "0.75rem"
+showSidebarBorder = true
+font = "Golos Text:https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&display=swap"
+headingFont = "Unbounded:https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700&display=swap"
+codeFont = "JetBrains Mono:https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&display=swap"
 
 [server]
 headless = true

@@ -7,7 +7,8 @@ import plotly.graph_objects as go
 
 from src.theme import get_palette
 
-_FONT = "Inter, sans-serif"
+_FONT_BODY = "Golos Text, sans-serif"
+_FONT_MONO = "JetBrains Mono, monospace"
 _MAX_LABEL = 28
 
 
@@ -41,56 +42,66 @@ def _fmt(value: float) -> str:
     return f"{int(value):,}".replace(",", " ")
 
 
+def _tick_font(palette: dict) -> dict:
+    """Шрифт подписей осей: моно, как технические пометки."""
+    return dict(family=_FONT_MONO, size=11, color=palette["muted"])
+
+
 def _base_layout(palette: dict) -> dict:
     """Общие настройки оформления для обоих графиков (без заголовка)."""
     return dict(
         template=palette["plotly_template"],
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(family=_FONT, color=palette["text"]),
+        font=dict(family=_FONT_BODY, color=palette["text"], size=13),
         margin=dict(l=10, r=10, t=16, b=10),
-        hoverlabel=dict(font=dict(family=_FONT)),
+        hoverlabel=dict(
+            bgcolor=palette["hover_bg"],
+            bordercolor=palette["hover_border"],
+            font=dict(family=_FONT_BODY, color=palette["hover_fg"], size=13),
+        ),
         showlegend=False,
+        colorway=[palette["accent"]],
     )
 
 
 def views_line_chart(views_df: pd.DataFrame, theme: str = "light") -> go.Figure:
-    """Линейный график просмотров по датам с градиентной заливкой.
+    """Линейный график просмотров по датам с мягкой заливкой.
 
     Дополнительно: пунктирная линия среднего и аннотация пикового значения.
     """
     p = get_palette(theme)
+    accent = p["accent"]
     fig = go.Figure()
     fig.add_trace(
         go.Scatter(
             x=views_df["Дата"],
             y=views_df["Просмотры"],
             mode="lines+markers",
-            line=dict(color=p["primary"], width=3, shape="spline"),
+            line=dict(color=accent, width=2.6, shape="linear"),
             marker=dict(
-                size=8, color=p["primary"], line=dict(width=2, color=p["bg"])
+                size=7, color=accent, line=dict(width=2, color=p["card"])
             ),
             fill="tozeroy",
             fillgradient=dict(
                 type="vertical",
                 colorscale=[
-                    [0, _rgba(p["primary"], 0.0)],
-                    [1, _rgba(p["primary"], 0.35)],
+                    [0, _rgba(accent, 0.0)],
+                    [1, _rgba(accent, p["area_alpha"])],
                 ],
             ),
             name="Просмотры",
-            hovertemplate="%{x|%d.%m.%Y}<br>Просмотры: %{y:,}<extra></extra>",
+            hovertemplate="Просмотры: <b>%{y:,}</b><extra></extra>",
         )
     )
+
+    y_max = float(views_df["Просмотры"].max()) if not views_df.empty else 0.0
 
     if not views_df.empty:
         avg = float(views_df["Просмотры"].mean())
         fig.add_hline(
             y=avg,
-            line=dict(color=p["muted"], width=1.4, dash="dot"),
-            annotation_text=f"среднее {_fmt(avg)}",
-            annotation_position="top left",
-            annotation_font=dict(size=11, color=p["muted"]),
+            line=dict(color=p["muted"], width=1.2, dash="dot"),
         )
 
         peak = views_df.loc[views_df["Просмотры"].idxmax()]
@@ -100,7 +111,7 @@ def views_line_chart(views_df: pd.DataFrame, theme: str = "light") -> go.Figure:
                 y=[peak["Просмотры"]],
                 mode="markers",
                 marker=dict(
-                    size=14, color=p["primary"], line=dict(width=3, color=p["bg"])
+                    size=12, color=accent, line=dict(width=2.5, color=p["card"])
                 ),
                 hoverinfo="skip",
                 showlegend=False,
@@ -112,25 +123,47 @@ def views_line_chart(views_df: pd.DataFrame, theme: str = "light") -> go.Figure:
             text=f"макс {_fmt(peak['Просмотры'])}",
             showarrow=True,
             arrowhead=0,
-            arrowwidth=1.4,
-            arrowcolor=p["primary"],
+            arrowwidth=1.2,
+            arrowcolor=accent,
             ax=0,
-            ay=-34,
-            font=dict(size=11, color=p["primary"]),
+            ay=-32,
+            font=dict(size=11, color=p["text"], family=_FONT_MONO),
             bgcolor=p["card"],
             bordercolor=p["border"],
             borderwidth=1,
-            borderpad=4,
+            borderpad=5,
         )
 
     fig.update_layout(
         **_base_layout(p),
         hovermode="x unified",
-        height=400,
+        height=380,
     )
-    fig.update_xaxes(showgrid=False, zeroline=False, linecolor=p["border"])
+    fig.update_xaxes(
+        showgrid=False,
+        zeroline=False,
+        showline=True,
+        linecolor=p["border"],
+        linewidth=1,
+        ticks="outside",
+        ticklen=4,
+        tickcolor=p["border"],
+        tickfont=_tick_font(p),
+        tickformat="%d.%m.%y",
+        hoverformat="%d.%m.%Y",
+        nticks=8,
+    )
     fig.update_yaxes(
-        tickformat="~s", gridcolor=p["grid"], zeroline=False, title=None
+        showgrid=True,
+        gridcolor=p["grid"],
+        gridwidth=1,
+        zeroline=False,
+        showline=False,
+        tickfont=_tick_font(p),
+        tickformat="~s",
+        separatethousands=True,
+        title=None,
+        range=[0, y_max * 1.24] if y_max > 0 else None,
     )
     return fig
 
@@ -138,7 +171,7 @@ def views_line_chart(views_df: pd.DataFrame, theme: str = "light") -> go.Figure:
 def top_videos_bar_chart(top_df: pd.DataFrame, theme: str = "light") -> go.Figure:
     """Горизонтальная гистограмма Топ-5 видео по лайкам.
 
-    Цвет баров градиентом по рангу: лидер — насыщенный, ниже — светлее.
+    Цвет баров по рангу: лидер — насыщенный кобальт, ниже — светлее.
     """
     p = get_palette(theme)
     df = top_df.sort_values("Лайки").copy()  # лидер — сверху
@@ -148,37 +181,48 @@ def top_videos_bar_chart(top_df: pd.DataFrame, theme: str = "light") -> go.Figur
     n = len(df)
     if n > 1:
         colors = [
-            _mix(p["panel"], p["primary"], 0.5 + 0.5 * (i / (n - 1)))
+            _mix(p["bar_base"], p["accent"], 0.38 + 0.62 * (i / (n - 1)))
             for i in range(n)
         ]
     else:
-        colors = [p["primary"]] * n
+        colors = [p["accent"]] * n
 
     fig = go.Figure(
         go.Bar(
             x=df["Лайки"],
             y=labels,
             orientation="h",
-            marker=dict(color=colors, line=dict(width=0), cornerradius=6),
+            marker=dict(color=colors, line=dict(width=0), cornerradius=4),
             text=values_text,
             textposition="outside",
-            textfont=dict(color=p["text"], family=_FONT, size=12),
-            hovertemplate="%{y}<br>Лайки: %{x:,}<extra></extra>",
+            cliponaxis=False,
+            textfont=dict(color=p["text"], family=_FONT_MONO, size=11),
+            hovertemplate="Лайки: <b>%{x:,}</b><extra></extra>",
         )
     )
     layout = _base_layout(p)
-    layout["margin"] = dict(l=10, r=52, t=16, b=10)
-    layout["height"] = 340
-    layout["bargap"] = 0.45
+    layout["margin"] = dict(l=10, r=56, t=8, b=8)
+    layout["height"] = 320
+    layout["bargap"] = 0.42
     fig.update_layout(**layout)
     fig.update_xaxes(
         showgrid=True,
         gridcolor=p["grid"],
-        tickformat="~s",
+        gridwidth=1,
+        showline=False,
         zeroline=False,
+        tickfont=_tick_font(p),
+        tickformat="~s",
+        separatethousands=True,
         title=None,
         # Запас справа, чтобы подписи значений не обрезались у края.
         range=[0, float(df["Лайки"].max()) * 1.18] if n else None,
     )
-    fig.update_yaxes(showgrid=False, title=None, tickfont=dict(size=12))
+    fig.update_yaxes(
+        showgrid=False,
+        zeroline=False,
+        showline=False,
+        title=None,
+        tickfont=dict(family=_FONT_BODY, size=12.5, color=p["text"]),
+    )
     return fig

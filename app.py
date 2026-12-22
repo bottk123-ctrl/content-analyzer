@@ -23,7 +23,11 @@ from src.metrics import (
 from src.youtube import YouTubeAPIError, fetch_channel_videos, videos_to_dataframe
 
 # Подпись футера: используется в нескольких ветках рендера.
-FOOTER_TEXT = "Content Analytics Dashboard · данные YouTube или CSV"
+FOOTER_TEXT = "данные: YouTube API или CSV"
+# Пояснение к дельте KPI: сравнение второй половины периода с первой.
+KPI_NOTE = "2-я половина к 1-й"
+# Графики без панели инструментов Plotly — чище и не перекрывает подписи.
+PLOTLY_CONFIG = {"displayModeBar": False}
 
 
 def format_count(value: int) -> str:
@@ -34,7 +38,7 @@ def format_count(value: int) -> str:
 # --- Настройка страницы: широкий layout и заголовок вкладки ---
 st.set_page_config(
     page_title="Content Analytics Dashboard",
-    page_icon="📊",
+    page_icon=":material/monitoring:",
     layout="wide",
 )
 
@@ -44,15 +48,16 @@ auth.handle_oauth_callback()
 
 user = auth.current_user()
 
-# --- Тема: переключатель в сайдбаре + инъекция стилей ---
+# --- Тема: бренд и переключатель в сайдбаре + инъекция стилей ---
 with st.sidebar:
+    ui.sidebar_brand()
     selected_theme = ui.render_theme_toggle()
 
 ui.inject_css(selected_theme)
 
 # --- Шапка страницы ---
 ui.hero(
-    "📊 Content Analytics Dashboard",
+    "Content Analytics Dashboard",
     "Аналитика контента: статистика YouTube-канала или загруженный CSV.",
     badge=st.session_state.get("channel_title"),
 )
@@ -62,17 +67,17 @@ def render_empty_state() -> None:
     """Подсказка, пока нет данных для анализа."""
     if not user:
         ui.empty_state(
-            "🔐",
             "Нет данных для анализа",
             "Войдите через Google/YouTube в боковой панели "
             "или загрузите CSV-файл.",
+            marker="данные не загружены",
         )
     else:
         ui.empty_state(
-            "📥",
             "Загрузите статистику",
             "Выгрузите данные канала из YouTube или загрузите "
             "CSV-файл в боковой панели.",
+            marker="данные не загружены",
         )
     with st.expander("Ожидаемые колонки в CSV-файле"):
         st.markdown(
@@ -120,26 +125,30 @@ def load_youtube_data() -> None:
 # --- Боковая панель: аккаунт и источник данных ---
 with st.sidebar:
     st.divider()
-    st.header("👤 Аккаунт")
+    ui.sidebar_label("Аккаунт")
     if user:
         if user.get("picture"):
             st.image(user["picture"], width=64)
         st.write(f"**{user.get('name') or 'Пользователь'}**")
         if user.get("email"):
             st.caption(user["email"])
-        if st.button("Выйти", width="stretch"):
+        if st.button("Выйти", width="stretch", key="ca-logout"):
             auth.logout()
             st.session_state.pop("df_youtube", None)
             st.rerun()
     else:
-        if st.button("Войти через Google / YouTube", width="stretch"):
+        if st.button(
+            "Войти через Google",
+            width="stretch",
+            key="ca-login",
+        ):
             auth.login()
 
     if error := st.session_state.get("auth_error"):
         st.error(error)
 
     st.divider()
-    st.header("📁 Данные")
+    ui.sidebar_label("Данные")
     source = st.radio(
         "Источник данных",
         ["YouTube (авто)", "CSV-файл"],
@@ -151,7 +160,11 @@ with st.sidebar:
         if not user:
             st.info("Войдите, чтобы загрузить статистику канала.")
         else:
-            if st.button("⬇️ Загрузить статистику канала", width="stretch"):
+            if st.button(
+                "Загрузить статистику канала",
+                width="stretch",
+                key="ca-load-youtube",
+            ):
                 load_youtube_data()
             if error := st.session_state.get("youtube_error"):
                 st.error(error)
@@ -193,39 +206,56 @@ top_df = top_videos_by_likes(df, n=5)
 col1, col2, col3 = st.columns(3)
 with col1:
     ui.kpi_card(
-        "🎬",
         format_count(kpis["n_videos"]),
         "Всего видео",
         trends["videos"],
+        note=KPI_NOTE,
     )
 with col2:
     ui.kpi_card(
-        "👁️",
         format_count(kpis["total_views"]),
         "Суммарные просмотры",
         trends["views"],
+        note=KPI_NOTE,
     )
 with col3:
-    ui.kpi_card("❤️", f"{kpis['avg_er']:.2f} %", "Средний ER", trends["er"])
+    ui.kpi_card(
+        f"{kpis['avg_er']:.2f} %",
+        "Средний ER",
+        trends["er"],
+        note=KPI_NOTE,
+    )
 
 # --- Ряд 2: вкладки Обзор / Данные ---
-tab_overview, tab_data = st.tabs(["📈 Обзор", "📋 Данные"])
+tab_overview, tab_data = st.tabs(["Обзор", "Данные"])
+
+avg_views_meta = (
+    f"среднее {format_count(int(round(views_df['Просмотры'].mean())))}"
+    if not views_df.empty
+    else None
+)
 
 with tab_overview:
     with st.container(border=True, key="ca-card-views"):
-        ui.section_title("📈 Просмотры по датам")
+        ui.section_title("Просмотры по датам", meta=avg_views_meta)
         st.plotly_chart(
-            views_line_chart(views_df, selected_theme), width="stretch"
+            views_line_chart(views_df, selected_theme),
+            width="stretch",
+            theme=None,
+            config=PLOTLY_CONFIG,
         )
     with st.container(border=True, key="ca-card-top"):
-        ui.section_title("🏆 Топ-5 видео по лайкам")
+        ui.section_title("Топ-5 видео по лайкам")
         st.plotly_chart(
-            top_videos_bar_chart(top_df, selected_theme), width="stretch"
+            top_videos_bar_chart(top_df, selected_theme),
+            width="stretch",
+            theme=None,
+            config=PLOTLY_CONFIG,
         )
 
 with tab_data:
     with st.container(border=True, key="ca-card-data"):
-        ui.section_title("📋 Все данные")
+        ui.section_title("Все данные")
         st.dataframe(
             df,
             width="stretch",
